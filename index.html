@@ -11,7 +11,7 @@
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;background:#000;color:var(--fg);overflow:hidden;font-family:"JetBrains Mono",Consolas,monospace;user-select:none;-webkit-user-select:none}
 #gl,#hud2d{position:fixed;inset:0;width:100%;height:100%;display:block}
-#gl{cursor:crosshair}#hud2d{pointer-events:none}
+#gl{cursor:crosshair;touch-action:none}#hud2d{pointer-events:none}
 body.mono .hud-mono{filter:grayscale(1)}
 /* ---------- HUD ---------- */
 #hud{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity .5s}
@@ -93,6 +93,17 @@ body.mono .hud-mono{filter:grayscale(1)}
 .stats b{display:block;font:800 30px "JetBrains Mono";color:#fff;letter-spacing:0;margin-top:4px}
 .ghost{all:unset;cursor:pointer;margin-top:14px;font:700 13px Cinzel,serif;letter-spacing:.35em;color:var(--dim);padding:10px 20px;border:1px solid rgba(255,255,255,.15)}
 .ghost:hover{color:#fff;border-color:var(--gold)}
+#pauseBtn{left:26px;top:132px;padding:8px 16px;font:800 14px "JetBrains Mono",monospace;letter-spacing:.2em;color:var(--gold);pointer-events:auto;cursor:pointer;display:none}
+body.touch #pauseBtn{display:block}
+#touchHelp{z-index:7;align-items:center;justify-content:center;text-align:center;background:radial-gradient(circle at 50% 45%,rgba(3,4,8,.82),rgba(3,4,8,.97))}
+.tz{display:flex;gap:16px;justify-content:center;margin:22px 0 6px}
+.tz>div{width:220px;padding:16px 14px;border:1px solid rgba(245,201,106,.4);background:rgba(245,201,106,.06)}
+.tz .ico{display:block;font-size:30px;color:var(--gold);margin-bottom:6px}.tz b{display:block;font:700 15px Cinzel,serif;letter-spacing:.2em;color:#fff}
+.tz small{display:block;font-size:12px;color:var(--dim);margin-top:6px;line-height:1.5}
+#rotate{position:fixed;inset:0;z-index:8;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#030408;font:700 15px Cinzel,serif;letter-spacing:.35em;color:var(--gold);text-align:center;padding:20px}
+#rotate span{font-size:54px;letter-spacing:0}
+@media (orientation:portrait){body.touch #rotate{display:flex}}
+@media (max-height:540px),(max-width:760px){.panel,#radar,#banner{zoom:.62}.mi{zoom:.72}#pause>div,#over>div,#touchHelp>div{zoom:.72}}
 #loading{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#000;z-index:9;font:700 14px Cinzel,serif;letter-spacing:.6em;color:var(--gold)}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
@@ -113,6 +124,7 @@ body.mono .hud-mono{filter:grayscale(1)}
   <div class="panel duel hud-mono"><div class="dl"><small>YOU</small><b id="dYou">0.0</b></div>
     <div class="dbar"><div id="dFill"></div><div class="dmid"></div></div>
     <div class="dr"><small>TARGET</small><b id="dThem">—</b></div><div class="dstate" id="dState">AIM AT AN ENEMY</div></div>
+  <button class="panel" id="pauseBtn" aria-label="Pause">❚❚</button>
   <div class="panel" id="cheat">⚡ LASERGUN · 100/s</div>
   <div id="banner"></div>
 </div>
@@ -130,9 +142,9 @@ body.mono .hud-mono{filter:grayscale(1)}
     <button class="opt" data-v="aurora"><span class="ico">✶</span><b>Aurora</b><small>Snowbound pines beneath the northern lights.</small></button>
     <button class="opt" data-v="cycle"><span class="ico">↻</span><b>Cycle</b><small>A new battlefield every wave.</small></button></div></div>
   <div class="sec"><h3>CHAMPION</h3><div class="opts" id="optChar"></div></div>
-  <div class="set"><label>Mouse sensitivity <input id="sens" type="range" min="0.2" max="3" step="0.1"></label><label><input id="mus" type="checkbox"> Music</label></div>
+  <div class="set"><label>Look sensitivity <input id="sens" type="range" min="0.2" max="3" step="0.1"></label><label><input id="mus" type="checkbox"> Music</label></div>
   <button class="start" id="start">ENTER THE ARENA</button>
-  <div class="hint"><b>Mouse ←→</b> turns the world · <b>Mouse ↑↓</b> aims · <b>Click / Space</b> fires<br>
+  <div class="hint" id="ctrlHint"><b>Mouse ←→</b> turns the world · <b>Mouse ↑↓</b> aims · <b>Click / Space</b> fires<br>
   Out-click your target (your clicks/s × gun ROF beats theirs) to wound it and deflect its fire.<br>
   Every 10 kills your gun ascends a rarity · <b>Esc</b> pauses · <b>M</b> music</div>
   <div class="hint" id="best"></div>
@@ -142,10 +154,17 @@ body.mono .hud-mono{filter:grayscale(1)}
   <div><button class="start" id="resume">RESUME</button></div><button class="ghost" id="toMenu1">MAIN MENU</button></div></div>
 
 <div id="over" class="ov"><div><div class="big">FALLEN</div>
-  <div class="stats"><div>WAVE<b id="oWave">1</b></div><div>KILLS<b id="oKills">0</b></div><div>BEST<b id="oBest">1</b></div></div>
+  <div class="stats"><div>WAVE<b id="oWave">1</b></div><div>KILLS<b id="oKills">0</b></div><div>PEAK CPS<b id="oPeak">0</b></div><div>BEST<b id="oBest">1</b></div></div>
   <div class="sub" id="oGun"></div>
   <div><button class="start" id="again">RISE AGAIN</button></div><button class="ghost" id="toMenu2">MAIN MENU</button></div></div>
 
+<div id="touchHelp" class="ov"><div>
+  <div class="crest">✦ TOUCH CONTROLS ✦</div>
+  <div class="tz"><div><span class="ico">⇆</span><b>LEFT SIDE</b><small>Swipe to look around and aim the crosshair</small></div>
+    <div><span class="ico">◉</span><b>RIGHT SIDE</b><small>Tap to fire. Tap fast with two fingers to win duels</small></div></div>
+  <div class="hint">Hold your phone in landscape · <b>❚❚</b> pauses</div>
+  <button class="start" id="thOk">GOT IT</button></div></div>
+<div id="rotate"><span>↻</span>ROTATE TO LANDSCAPE</div>
 <div id="loading">FORGING THE ARENA…</div>
 <script>setTimeout(()=>{if(!window.__ok)document.getElementById('loading').textContent='COULD NOT LOAD 3D ENGINE — CHECK YOUR INTERNET CONNECTION'},12000)</script>
 
@@ -170,6 +189,9 @@ const saveCfg=()=>{try{localStorage.setItem('asciiArena3d',JSON.stringify(CFG))}
 const DEMO=new URLSearchParams(location.hash.slice(1)); // #demo&map=desert&mode=mono&tier=4 — skips menu (used for headless screenshots)
 if(DEMO.has('demo'))for(const k of['map','mode'])if(DEMO.get(k))CFG[k]=DEMO.get(k);
 if(DEMO.get('char'))CFG.char=+DEMO.get('char');
+// phones/tablets: no mouse at all → touch controls (left half swipes to look, right half taps to fire). Touchscreen laptops keep mouse controls.
+const TOUCH=(matchMedia('(pointer:coarse)').matches&&!matchMedia('(any-pointer:fine)').matches)||DEMO.has('touch');
+document.body.classList.toggle('touch',TOUCH);
 
 // ---------- renderer + ASCII post shader ----------
 const renderer=new THREE.WebGLRenderer({canvas:$('gl'),antialias:false,powerPreference:'high-performance'});
@@ -190,7 +212,7 @@ function glyphAtlas(){ // glyphs sorted by measured ink coverage → luminance r
  return{t:tex(A),e:tex(E),n:cov.length}}
 const GL=glyphAtlas();
 const postMat=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,
- uniforms:{tScene:{value:rt.texture},tGlyph:{value:GL.t},tEdge:{value:GL.e},n:{value:GL.n},res:{value:new THREE.Vector2()},cell:{value:new THREE.Vector2()},mono:{value:0},time:{value:0},gain:{value:1.5},hurt:{value:0},raw:{value:DEMO.has('raw')?1:0},auraCol:{value:new THREE.Color()}},
+ uniforms:{tScene:{value:rt.texture},tGlyph:{value:GL.t},tEdge:{value:GL.e},n:{value:GL.n},res:{value:new THREE.Vector2()},cell:{value:new THREE.Vector2()},mono:{value:0},time:{value:0},gain:{value:1.75},hurt:{value:0},raw:{value:DEMO.has('raw')?1:0},auraCol:{value:new THREE.Color()}},
  vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}`,
  fragmentShader:`uniform sampler2D tScene,tGlyph,tEdge;uniform vec2 res,cell;uniform float n,mono,time,gain,hurt,raw;uniform vec3 auraCol;varying vec2 vUv;
  float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
@@ -201,19 +223,20 @@ const postMat=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,
   vec3 col=(s0.rgb*2.+texture2D(tScene,c+o).rgb+texture2D(tScene,c-o).rgb+texture2D(tScene,c+vec2(o.x,-o.y)).rgb+texture2D(tScene,c+vec2(-o.x,o.y)).rgb)/6.;
   float a=s0.a,auraM=step(.86,a)*(1.-step(.97,a)),at=clamp((a-.87)/.09,0.,1.)*auraM; // aura tag .87–.96 carries its strength
   float keep=step(.86,a),enemy=step(.69,a)*(1.-keep),heroM=step(.56,a)*(1.-step(.69,a)),worldM=1.-keep-enemy-heroM+auraM; // aura ground shades like world
-  col*=mix(1.,.78,worldM);                                    // push the environment back
-  col=mix(col,col*1.7+.12,enemy);col=mix(col,col*1.15+.02,heroM);
+  col*=mix(1.,.92,worldM);                                    // push the environment back (gently: readability first)
+  col=mix(col,col*1.7+.12,enemy);col=mix(col,col*2.1+.13,heroM);
   float lum=dot(col,vec3(.299,.587,.114));
-  float g=clamp(smoothstep(.0,1.,pow(max(lum*gain-.05*worldM,0.),.9)*1.1)+(h(id)-.5)*.012,0.,1.); // smooth tone curve, static fine dither (no shimmer)
+  float g=clamp(smoothstep(.0,1.,pow(max(lum*gain-.015*worldM,0.),.78)*1.1)+(h(id)-.5)*.012,0.,1.); // smooth tone curve, static fine dither (no shimmer)
   float idx=floor(g*(n-1.)+.5);
   vec2 f=fract(px/cell),gu=vec2(clamp(f.x,.04,.96),f.y);
   float m=texture2D(tGlyph,vec2((idx+gu.x)/n,gu.y)).r;
   vec3 tint=col/max(max(col.r,max(col.g,col.b)),.0001);
-  vec3 gc=clamp(col*gain*mix(1.9,1.25,worldM),0.,1.);gc=max(gc,tint*.22*step(.015,lum));
-  vec3 bg=col*mix(.16,.08,worldM);
-  if(mono>.5&&keep<.5){float l=clamp(lum*gain*mix(1.9,1.25,worldM),0.,1.);gc=vec3(l);bg=vec3(lum*mix(.13,.06,worldM));}
-  if(mono>.5&&auraM>.5){float l=clamp(lum*gain*1.9,0.,1.),gl=clamp(lum*gain*1.25,0.,1.); // B&W aura: grey → gun hue by strength, no hard edge
-   gc=mix(vec3(gl),clamp(auraCol*(.3+l*1.3),0.,1.),at);bg=mix(vec3(lum*.06),auraCol*l*.12,at);}
+  vec3 gc=clamp(col*gain*mix(2.,1.45,worldM),0.,1.);gc=max(gc,tint*.3*step(.01,lum));
+  vec3 bg=col*mix(.2,.15,worldM);
+  if(mono>.5&&keep<.5){float l=clamp(lum*gain*mix(2.,1.45,worldM),0.,1.);gc=vec3(max(l,.27*step(.01,lum)));bg=vec3(lum*mix(.16,.11,worldM));}
+  bg=mix(bg,gc*.3,enemy);                                     // enemies sit on lit cells → solid silhouettes against the brighter world
+  if(mono>.5&&auraM>.5){float l=clamp(lum*gain*1.9,0.,1.),gl=clamp(lum*gain*1.45,0.,1.); // B&W aura: grey → gun hue by strength, no hard edge
+   gc=mix(vec3(gl),clamp(auraCol*(.3+l*1.3),0.,1.),at);bg=mix(vec3(lum*.12),auraCol*l*.12,at);}
   vec2 cx=vec2(cell.x/res.x,0.),cy=vec2(0.,cell.y/res.y);vec4 nb;float near=0.;vec3 nt=vec3(0.);
   vec4 sR=texture2D(tScene,c+cx),sL=texture2D(tScene,c-cx),sU=texture2D(tScene,c+cy),sD=texture2D(tScene,c-cy);
   // contours: luminance + tag discontinuities between neighbouring cells become directional strokes (bar, dash, slashes)
@@ -234,8 +257,8 @@ const postMat=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,
   for(int i=0;i<4;i++){vec2 d=vec2(i==0?1.:i==1?-1.:0.,i==2?1.:i==3?-1.:0.)*cell/res*2.2;vec4 t=texture2D(tScene,c+d);
    vec3 tc=t.rgb;if(mono>.5&&t.a<.97)tc=vec3(dot(tc,vec3(.299,.587,.114)));bl+=tc*smoothstep(.55,1.,max(tc.r,max(tc.g,tc.b)));}
   vec3 outc=bg+gc*m+bl*.1;
-  float v=smoothstep(1.2,.3,length((vUv-.5)*vec2(1.25,1.)));outc*=.35+.65*v;
-  outc*=.93+.07*step(.5,fract(px.y*.5));
+  float v=smoothstep(1.2,.3,length((vUv-.5)*vec2(1.25,1.)));outc*=.62+.38*v;
+  outc*=.96+.04*step(.5,fract(px.y*.5));
   vec3 hc=mono>.5?vec3(1.):vec3(1.,.12,.15);outc=mix(outc,outc*.4+hc*.55*(1.-v),hurt);
   gl_FragColor=vec4(outc,1.);}`});
 const postScene=new THREE.Scene(),postCam=new THREE.OrthographicCamera(-1,1,1,-1,0,1);postScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2,2),postMat));
@@ -518,7 +541,8 @@ const sfx={
  over(){if(AC)[392,330,262,196].forEach((f,i)=>tone(f,.3,'square',.12,1,sfxG,AC.currentTime+i*.22))}};
 const NOTE=n=>440*2**((n-69)/12),CHORD=[[57,60,64],[53,57,60],[48,52,55],[55,59,62]],
  MEL=[[76,0,76,0,74,0,72,0,74,0,72,0,69,0,0,0],[72,0,72,0,74,0,76,0,77,0,76,0,74,0,72,0],[76,0,79,0,76,0,72,0,74,0,76,0,74,0,72,0],[71,0,74,0,76,0,74,0,71,0,67,0,71,0,74,0]];
-function sched(){const sp=60/(136+Math.min(GS?GS.wave:0,14)*2)/4;
+function sched(){if(nextT<AC.currentTime)nextT=AC.currentTime+.05; // after a throttled/suspended stretch: resync instead of firing a burst of stale notes
+ const sp=60/(136+Math.min(GS?GS.wave:0,14)*2)/4;
  while(nextT<AC.currentTime+.12){const bar=(step>>4)%4,s=step%16,c=CHORD[bar],t=nextT;
   if(s%2===0)tone(NOTE(c[0]-12+(s%4===2?12:0)),sp*1.8,'triangle',.35,1,musG,t);
   tone(NOTE(c[[0,1,2,1,0,2,1,2][s%8]]+12),sp*.9,'square',.035,1,musG,t);
@@ -535,7 +559,7 @@ function pruneClicks(now){while(qh<clickQ.length&&clickQ[qh]<now-1000)qh++;if(qh
 function clearEnemies(){if(!GS)return;for(const e of GS.enemies)disposeEnemy(e)}
 function disposeEnemy(e){scene.remove(e.g);e.g.traverse(o=>{o.geometry?.dispose();o.material?.dispose?.()})}
 function newGame(){clearEnemies();for(const d of debris)disposeEnemy(d.e);debris.length=0;
- GS={hp:100,max:100,wave:0,kills:0,tier:0,enemies:[],eshots:[],toSpawn:0,spawnT:0,between:0,hurt:0,shake:0,recoil:0,cps:0,eff:0,boss:false,lag:1};
+ GS={hp:100,max:100,wave:0,kills:0,peak:0,tier:0,enemies:[],eshots:[],toSpawn:0,spawnT:0,between:0,hurt:0,shake:0,recoil:0,cps:0,eff:0,boss:false,lag:1};
  clickQ.length=0;qh=0;PA.length=0;dmgText.length=0;if(CFG.map==='cycle'&&MAP!=='forest')buildWorld('forest');setGun(0);startWave(1)}
 function startWave(w){GS.wave=w;GS.boss=w%5===0;GS.toSpawn=3+w;GS.spawnT=1.4;
  if(CFG.map==='cycle'){const m=['forest','desert','aurora'][(w-1)%3];if(m!==MAP)buildWorld(m)}
@@ -564,7 +588,7 @@ function aimTarget(){if(!GS||!GS.enemies.length)return null;ray.setFromCamera({x
  const hit=ray.intersectObjects(GS.enemies.filter(e=>!e.dead).map(e=>e.hb),false)[0];return hit?{e:hit.object.userData.e,point:hit.point}:null}
 const muzzleWorld=()=>heroGun.userData.muzzle.getWorldPosition(new V3());
 function fire(){ // zero-latency: hit test and damage resolve inside the click event; the frame only draws the result
- if(state!=='play')return;const now=performance.now();clickQ.push(now);const g=gun(GS.tier),eff=pruneClicks(now)*g.rof;
+ if(state!=='play')return;const now=performance.now();clickQ.push(now);const g=gun(GS.tier),cps=pruneClicks(now),eff=cps*g.rof;if(!laser)GS.peak=Math.max(GS.peak,cps);
  camera.updateMatrixWorld();const tg=aimTarget(),from=muzzleWorld();
  if(!tg){ray.setFromCamera({x:0,y:1-2*aimY/H},camera)}const to=tg?tg.point.clone():ray.ray.at(60,new V3());
  const col=gunColor(GS.tier,new THREE.Color(),Math.random()*.2),t=GS.tier;
@@ -657,15 +681,30 @@ function drawHUD(tg,dt){hx.setTransform(PR,0,0,PR,0,0);hx.clearRect(0,0,W,H);if(
 
 // ---------- flow ----------
 const show=(id,on)=>$(id).classList.toggle('show',on);
-function lock(){try{const p=$('gl').requestPointerLock({unadjustedMovement:true});if(p&&p.catch)p.catch(()=>{try{const q=$('gl').requestPointerLock();if(q&&q.catch)q.catch(()=>{})}catch{}})}catch{try{$('gl').requestPointerLock()}catch{}}}
-function startGame(doLock=true){initAudio();newGame();state='play';show('menu',false);show('over',false);show('pause',false);$('hud').classList.add('on');setT($('hName'),CHARS[CFG.char].name);aimY=H*.5;if(doLock)lock()}
+function lock(){if(TOUCH)return;try{const p=$('gl').requestPointerLock({unadjustedMovement:true});if(p&&p.catch)p.catch(()=>{try{const q=$('gl').requestPointerLock();if(q&&q.catch)q.catch(()=>{})}catch{}})}catch{try{$('gl').requestPointerLock()}catch{}}}
+function goFull(){if(!TOUCH||document.fullscreenElement)return;try{const r=document.documentElement.requestFullscreen?.({navigationUI:'hide'});r?.then(()=>screen.orientation?.lock?.('landscape')?.catch(()=>{}),()=>{})}catch{}}
+function startGame(doLock=true){initAudio();goFull();newGame();state='play';show('menu',false);show('over',false);show('pause',false);$('hud').classList.add('on');setT($('hName'),CHARS[CFG.char].name);aimY=H*.5;if(doLock)lock()}
 function pause(){state='paused';show('pause',true)}
 function gameOver(){state='over';if(GS.wave>CFG.best){CFG.best=GS.wave;saveCfg()}sfx.over();if(document.pointerLockElement)document.exitPointerLock();
- const g=gun(GS.tier);setT($('oWave'),String(GS.wave));setT($('oKills'),String(GS.kills));setT($('oBest'),String(CFG.best));setT($('oGun'),`[${g.rar}] ${g.name.toUpperCase()}`);show('over',true);$('hud').classList.remove('on')}
+ const g=gun(GS.tier);setT($('oWave'),String(GS.wave));setT($('oKills'),String(GS.kills));setT($('oPeak'),String(GS.peak));setT($('oBest'),String(CFG.best));setT($('oGun'),`[${g.rar}] ${g.name.toUpperCase()}`);show('over',true);$('hud').classList.remove('on')}
 function toMenu(){state='menu';clearEnemies();GS=null;setGun(0);show('pause',false);show('over',false);show('menu',true);$('hud').classList.remove('on');syncMenu()}
 document.addEventListener('mousemove',e=>{if(document.pointerLockElement===$('gl')&&state==='play'){yaw+=e.movementX*.0022*CFG.sens;aimY=clamp(aimY+e.movementY*CFG.sens,H*.12,H*.88)}});
 $('gl').addEventListener('mousedown',e=>{if(state==='play'&&e.button===0){if(document.pointerLockElement!==$('gl'))lock();else fire()}});
 $('gl').addEventListener('contextmenu',e=>e.preventDefault());
+// touch: each finger on the left half drags the view (x → yaw, y → crosshair height); every new finger on the right half is one shot
+const looks=new Map();
+$('gl').addEventListener('touchstart',e=>{e.preventDefault();if(state!=='play')return;for(const t of e.changedTouches){if(t.clientX<W/2)looks.set(t.identifier,[t.clientX,t.clientY]);else fire()}},{passive:false});
+$('gl').addEventListener('touchmove',e=>{e.preventDefault();if(state!=='play')return;for(const t of e.changedTouches){const p=looks.get(t.identifier);if(!p)continue;
+ yaw+=(t.clientX-p[0])*.006*CFG.sens;aimY=clamp(aimY+(t.clientY-p[1])*1.4*CFG.sens,H*.12,H*.88);p[0]=t.clientX;p[1]=t.clientY}},{passive:false});
+const endLook=e=>{for(const t of e.changedTouches)looks.delete(t.identifier)};$('gl').addEventListener('touchend',endLook);$('gl').addEventListener('touchcancel',endLook);
+$('pauseBtn').onclick=()=>{if(state==='play')pause()};
+// leaving the tab/window always pauses (pointer lock alone misses e.g. lock never granted, or touch play); audio sleeps while hidden
+const autoPause=()=>{if(state==='play'&&!DEMO.has('demo'))pause()};
+document.addEventListener('visibilitychange',()=>{if(document.hidden){autoPause();AC?.suspend()}else AC?.resume()});
+addEventListener('blur',autoPause);
+matchMedia('(orientation:portrait)').addEventListener('change',e=>{if(TOUCH&&e.matches)autoPause()});
+$('thOk').onclick=()=>show('touchHelp',false);
+if(TOUCH){show('touchHelp',true);$('ctrlHint').innerHTML='<b>Left side swipe</b> looks &amp; aims · <b>Right side tap</b> fires<br>Out-tap your target (your taps/s × gun ROF beats theirs) to wound it and deflect its fire.<br>Every 10 kills your gun ascends a rarity · <b>❚❚</b> pauses'}
 let laser=false,laserAcc=0,cheatBuf='';
 function toggleLaser(){laser=!laser;$('cheat').classList.toggle('on',laser);
  banner('CHEAT CODE',laser?'LASERGUN':'LASERGUN OFF',laser?'#ff3df0':'#9aa0b4',laser?'AUTO-FIRE · 100 SHOTS PER SECOND':'BACK TO MANUAL FIRE',true)}
@@ -688,7 +727,7 @@ function syncMenu(changed){for(const[id,key]of[['optMode','mode'],['optMap','map
  const m=CFG.map==='cycle'?'forest':CFG.map;if(!world||m!==MAP)buildWorld(m);if(!hero||changed==='char')setHero()}
 
 // ---------- resize + loop ----------
-function resize(){W=innerWidth;H=innerHeight;PR=Math.min(devicePixelRatio||1,2);renderer.setPixelRatio(PR);renderer.setSize(W,H,false);rt.setSize(Math.max(2,W*PR*RT_SCALE|0),Math.max(2,H*PR*RT_SCALE|0));
+function resize(){W=innerWidth;H=innerHeight;PR=Math.min(devicePixelRatio||1,TOUCH?1.5:2);renderer.setPixelRatio(PR);renderer.setSize(W,H,false);rt.setSize(Math.max(2,W*PR*RT_SCALE|0),Math.max(2,H*PR*RT_SCALE|0));
  camera.aspect=W/H;camera.updateProjectionMatrix();const ch=clamp(Math.round(H/70),9,16)*PR;postMat.uniforms.cell.value.set(Math.round(ch*.6),ch);postMat.uniforms.res.value.set(W*PR,H*PR);
  hc.width=W*PR;hc.height=H*PR;rc.width=rc.height=Math.round(170*PR);for(const m of pointMats)m.uniforms.scale.value=H*PR*.9;aimY=clamp(aimY||H*.5,H*.12,H*.88)}
 addEventListener('resize',resize);
@@ -709,6 +748,7 @@ function frame(now){const dt=clamp((now-last)/1000,0,.05);last=now;T+=dt; // rAF
 resize();syncMenu();$('loading').remove();
 if(DEMO.has('demo')){startGame(false);GS.spawnT=0;for(let i=0;i<4;i++)spawn();GS.enemies.forEach((e,i)=>{e.ang=i<3?yaw+(i-1)*.35:yaw-2.2;e.r=10+i*3;e.fireT=.3});const t=+(DEMO.get('tier')||0);if(t){GS.tier=t;setGun(t)}
  if(DEMO.has('laser'))toggleLaser();else setInterval(()=>{if(state==='play')fire()},70)}
+window.__G={get state(){return state},get yaw(){return yaw},get aimY(){return aimY},get GS(){return GS}}; // ponytail: debug handle for the Playwright smoke test
 requestAnimationFrame(frame);
 </script>
 </body>

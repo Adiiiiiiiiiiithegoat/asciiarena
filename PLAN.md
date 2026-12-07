@@ -40,6 +40,13 @@
 - [x] Cheat code: type "lasergun" to toggle 100 shots/s auto-fire
 - [x] Shading pass: edge-detected contour strokes, stronger key light vs fill, smooth tone curve, calmer glyph ramp
 
-## Next
-- [ ] Playtest balance (enemy clicks/s growth vs gun ROF)
-- [ ] Check frame rate on the real GPU at 1080p/1440p
+## v3.3: polish
+- [x] Playtest balance (enemy clicks/s growth vs gun ROF)
+- [x] Check frame rate on the real GPU at 1080p/1440p
+- [x] Brighter, higher-contrast scene (forest too dark)
+- [x] Touch controls: left half swipe to look, right half tap to shoot
+- [x] Touch-only popup explaining controls (hidden on laptops)
+- [x] Auto-pause on tab switch / window blur
+- [x] Peak clicks/s on game-over screen
+- [x] Rotate-to-landscape prompt, fullscreen on start, scaled HUD on small screens
+- [x] Playwright test pass (desktop + mobile emulation)
