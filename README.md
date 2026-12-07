@@ -6,6 +6,8 @@ Endless click-duel arena shooter rendered as ASCII art — a three.js scene pipe
 
 ## How it plays
 - Over-the-shoulder camera, mouse look (pointer lock), click to shoot.
+- Phones/tablets (landscape): swipe the left half to look and aim, tap the right half to shoot.
+- Auto-pauses when you switch tabs or windows; game-over screen shows your peak clicks/s.
 - Duels are decided by click speed: your clicks/s × gun fire rate vs. the enemy's.
 - Endless waves with scaling enemies and a boss every 5th wave.
 - Gun upgrades every 10 kills: Common → Uncommon → Rare → Epic → Legendary → Mythic → Cosmic → …
